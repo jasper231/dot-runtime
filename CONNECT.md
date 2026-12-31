@@ -78,6 +78,15 @@ Agent fields: `name`, optional `nameEn`, `model`, `modelEn`, `effort`,
 waiting, blocked. Unknown values must not be guessed. If providing bilingual
 findings, keep both lists in the same order and length.
 
+Model and reasoning effort may be unavailable for inherited dispatches.
+Omit unknown fields rather than guessing; blank fields do not indicate task
+failure. If a configuration was explicitly selected, report it accurately as
+the selected configuration, not independently verified execution metadata.
+
+模型及推理档位可能因默认继承配置而无法获取。未知字段省略，不猜测；留空
+不代表任务失败。明确指定的配置可如实记录为派发配置，而非独立验证过的
+内部执行信息。
+
 The reporter validates allowed fields, writes locally and atomically,
 and adds a receipt timestamp. The browser receives the newest snapshot
 through Server-Sent Events. Only the local writer may update the data;
