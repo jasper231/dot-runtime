@@ -1,0 +1,7 @@
+# Keep source/test line endings deterministic across Windows and macOS.
+* text=auto eol=lf
+# Preserve the historical V1 HTML byte-for-byte.
+assets/v1.html -text
+*.icns binary
+*.ico binary
+*.png binary

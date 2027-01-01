@@ -17,7 +17,16 @@ fn main() {
             found += 1;
             desktop.push_str("const connectText=");
             desktop.push_str(replacement.trim());
-            desktop.push_str(";\n");
+            desktop.push(';');
+            // Keep the replaced declaration's original line terminator too.
+            // This also handles checked-out files edited with CRLF.
+            desktop.push_str(if line.ends_with("\r\n") {
+                "\r\n"
+            } else if line.ends_with('\n') {
+                "\n"
+            } else {
+                ""
+            });
         } else {
             desktop.push_str(line);
         }
