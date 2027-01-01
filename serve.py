@@ -1,5 +1,5 @@
 """Read-only, loopback-only Dot Runtime status server. Python standard library."""
-import argparse, hashlib, http.server, json, pathlib, time
+import argparse, hashlib, http.server, json, os, pathlib, socket, time
 from report import initialize, STATUS, SCHEMA, MAX_BYTES
 ROOT=pathlib.Path(__file__).resolve().parent
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -9,7 +9,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Referrer-Policy","no-referrer")
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
     def status(self):
         if STATUS.is_symlink(): raise ValueError("Refusing symbolic link")
@@ -25,7 +25,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path=self.path.split("?")[0]
         if path in ("/","/index.html"):
             self.send_content_headers("text/html; charset=utf-8")
-            self.wfile.write((ROOT/"index.html").read_bytes())
+            self.wfile.write((ROOT/self.server.dashboard_file).read_bytes())
         elif path=="/status.json":
             try: raw,_=self.status()
             except (OSError,ValueError,AttributeError): self.send_error(503);return
@@ -54,11 +54,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_PUT(self):self.send_error(405)
     def do_DELETE(self):self.send_error(405)
     def log_message(self,*args):pass
+class RuntimeServer(http.server.ThreadingHTTPServer):
+    # On Windows SO_REUSEADDR is not Unix-style address reuse; do not enable
+    # it on the exclusive socket. Never relax to a shared bind as fallback.
+    allow_reuse_address = os.name != "nt"
+    allow_reuse_port = False
+    def server_bind(self):
+        if os.name == "nt":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        return super().server_bind()
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--port",type=int,default=56420)
+    p.add_argument("--view",choices=("v1",),default="v1",help="classic V1 (default)")
     a=p.parse_args();initialize()
-    with http.server.ThreadingHTTPServer(("127.0.0.1",a.port),Handler) as s:
+    with RuntimeServer(("127.0.0.1",a.port),Handler) as s:
+        s.dashboard_file="index.html"
         print(f"Dot Runtime: http://127.0.0.1:{s.server_port}/",flush=True)
         try:s.serve_forever()
         except KeyboardInterrupt:pass
