@@ -1,6 +1,9 @@
-status.json
-.status-*.tmp
-__pycache__/
-*.pyc
+/target/
+/dist/
+/status.json
+/.status-*.tmp
+/.native-test-target/
+/.mode-switch-stage/
+/.reference/
+/.release-records/
 .DS_Store
-*.log

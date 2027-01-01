@@ -1,0 +1,79 @@
+name: Windows x64 CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.rs'
+      - Cargo.toml
+      - Cargo.lock
+      - assets/**
+      - packaging/**
+      - tests/**
+      - CONNECT-DESKTOP.md
+      - LICENSE
+      - .github/workflows/windows-ci.yml
+  pull_request:
+    paths:
+      - '**.rs'
+      - Cargo.toml
+      - Cargo.lock
+      - assets/**
+      - packaging/**
+      - tests/**
+      - CONNECT-DESKTOP.md
+      - LICENSE
+      - .github/workflows/windows-ci.yml
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify native Windows x64 and prepare MSVC target
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -ne 'X64') {
+            throw 'Expected a native Windows x64 runner'
+          }
+          rustup target add x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw 'Rust target setup failed' }
+          rustc -vV
+      - name: Compile and run Rust tests
+        run: |
+          ./packaging/windows-msvc-env.ps1
+          Get-Command rc.exe -CommandType Application -ErrorAction Stop | Out-Null
+          cargo test --locked --target x86_64-pc-windows-msvc --all-targets
+          if ($LASTEXITCODE -ne 0) { throw 'Rust tests failed' }
+      - name: Build portable package
+        run: ./packaging/windows.ps1
+      - name: Verify ZIP SHA256 and package entries
+        run: |
+          $zip = 'dist/Dot-Runtime-Windows-x64.zip'
+          $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Package SHA256 mismatch' }
+          $extract = Join-Path $env:RUNNER_TEMP 'dr-package-verification'
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract
+          $folder = Join-Path $extract 'Dot-Runtime-Windows-x64'
+          foreach ($file in @('Dot Runtime.exe','dot-runtime-report.exe','CONNECT-DESKTOP.md','README-WINDOWS.txt','LICENSE')) {
+            if (!(Test-Path -LiteralPath (Join-Path $folder $file) -PathType Leaf)) {
+              throw "Missing packaged entry: $file"
+            }
+          }
+          Write-Host "SHA256 verified: $actual"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Dot-Runtime-Windows-x64
+          path: |
+            dist/Dot-Runtime-Windows-x64.zip
+            dist/Dot-Runtime-Windows-x64.zip.sha256
+          if-no-files-found: error
+          retention-days: 14

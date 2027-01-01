@@ -1,0 +1,25 @@
+[package]
+name = "dot-runtime-desktop"
+version = "2.0.0"
+edition = "2021"
+license = "MIT"
+default-run = "dot-runtime"
+
+[dependencies]
+chrono = { version = "=0.4.46", default-features = false, features = ["clock", "std"] }
+dirs = "=7.0.0"
+httparse = "=1.10.1"
+serde_json = "=1.0.145"
+sha2 = "=0.10.9"
+tao = { version = "=0.37.3", default-features = false, features = ["rwh_06"] }
+wry = { version = "=0.57.4", default-features = false, features = ["os-webview"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.192"
+
+[profile.release]
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "=0.6.5"
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["std", "NSWindow", "NSScreen", "NSButton", "NSControl", "NSView", "NSTrackingArea", "objc2-core-foundation"] }

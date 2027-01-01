@@ -1,0 +1,151 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dot Runtime · Edge</title>
+<style>
+:root{color-scheme:dark;font:12px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;--bg:rgba(27,29,31,.96);--fg:#f2f3f2;--sub:#a3a7a8;--ok:#89d6a2;--activity-dot:#21c653;--line:#ffffff1e;--stale:#e3ad83;--border:#ffffff29;--row:#ffffff07;--pill:#71c78a20;--signal:#79bfd5}
+:root[data-theme="light"]{color-scheme:light;--bg:rgba(248,249,248,.97);--fg:#202325;--sub:#656a6c;--ok:#237e48;--activity-dot:#138a3e;--line:#17171418;--stale:#a14d26;--border:#17171428;--row:#17171405;--pill:#248a5018;--signal:#26778e}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:transparent;color:var(--fg)}
+.panel{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:100%;height:100%}
+body[data-side="left"] .panel{flex-direction:row-reverse}
+.handle{width:29px;min-width:29px;height:100%;display:grid;grid-template-rows:minmax(0,1fr);align-items:center;align-content:center;justify-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px 0 0 10px;color:inherit;cursor:pointer;font:inherit}
+body[data-side="left"] .handle{border-radius:0 10px 10px 0}
+.dot{width:6px;height:6px;border-radius:50%;background:#777;display:inline-block;flex:none}.dot[data-live=true]{background:var(--activity-dot);box-shadow:0 0 8px var(--activity-dot)}
+.handle-dots{display:flex;flex-direction:column;align-items:center;gap:6px;max-height:100%;overflow-y:auto;scrollbar-width:none;padding:2px 0}.handle-dots .dot{flex:none}.handle-dots .dot[data-main=true]{width:8px;height:8px}.handle-dots .dot[data-live=true]{animation:edge-breathe 2.5s ease-in-out infinite}@keyframes edge-breathe{0%,100%{opacity:.78;box-shadow:0 0 4px var(--activity-dot)}50%{opacity:1;box-shadow:0 0 8px var(--activity-dot)}}@media(prefers-reduced-motion:reduce){.handle-dots .dot[data-live=true]{animation:none}}
+.content{display:none;flex:1;min-width:0;max-width:300px;height:100%;background:var(--bg);border:1px solid var(--border);border-radius:17px;padding:13px 14px;overflow:hidden;box-shadow:inset 0 1px 0 #ffffff08,inset 0 -1px 3px #00000013}
+.panel[data-expanded=true] .content{display:flex;flex-direction:column}.panel[data-expanded=true] .handle{display:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0;flex-shrink:0}
+.header{min-height:31px;border-bottom:1px solid var(--line);padding-bottom:9px}
+.title{font-size:12px;letter-spacing:.12em;color:var(--fg);font-weight:650;white-space:nowrap}
+.controls{display:flex;gap:3px;align-items:center}button.action{border:0;border-radius:5px;background:transparent;color:var(--sub);cursor:pointer;padding:4px 6px;font:12px system-ui}button.action:hover{background:#8883}
+.metric{margin-top:12px;min-height:23px}.count{font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}.label,.age{color:var(--sub);font-size:11px}.label{letter-spacing:.09em;text-transform:uppercase;font-weight:600}
+.agents{list-style:none;padding:0;margin:8px 0 10px;min-height:0;flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}
+.agent{display:flex;align-items:center;gap:8px;min-width:0;min-height:31px;height:31px;line-height:18px;border:1px solid var(--line);background:var(--row);border-radius:8px;padding:4px 8px;margin-bottom:5px}
+.agent-name{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;font-size:12px;font-weight:500}
+.agent-state{font-size:10px;color:var(--ok);white-space:nowrap;background:var(--pill);border:1px solid transparent;padding:1px 7px;border-radius:10px;line-height:14px;flex-shrink:0}.agent-state[data-stale=true]{color:var(--stale);background:var(--row);border-color:var(--line)}
+.empty{font-size:12px;color:var(--sub);line-height:31px}
+.status{border-top:1px solid var(--line);padding-top:10px;color:var(--sub);font-size:11px;display:flex;gap:6px;align-items:center;white-space:nowrap;min-height:26px;flex-shrink:0}
+.signal{display:inline-flex;align-items:flex-end;gap:2px;height:11px;color:var(--sub);flex:none}.signal[data-live=true]{color:var(--signal)}.signal b{width:2px;background:currentColor;border-radius:1px}.signal b:nth-child(1){height:4px}.signal b:nth-child(2){height:7px}.signal b:nth-child(3){height:11px}
+.status #connection{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}.age::before{content:'·';margin-right:5px;color:var(--sub)}.age[data-stale=true]{color:var(--stale)}
+</style></head><body data-side="right"><section id="panel" class="panel" data-expanded="false">
+<div class="content" id="card"><div class="row header"><span class="title">DOT RUNTIME</span><div class="controls"><button class="action" id="side" title="Switch screen edge" aria-label="Switch screen edge">⇄</button><button class="action" id="close" aria-label="Return to dashboard" title="Return to dashboard">▣</button></div></div>
+<div class="row metric"><span class="label" id="label">Active Agents</span><span class="count" id="count">—</span></div>
+<ul id="agents" class="agents" aria-label="Active Agents"></ul>
+
+<div class="status"><i class="signal" id="panel-dot" aria-hidden="true"><b></b><b></b><b></b></i><span id="connection">Connecting</span><span class="age" id="fresh">—</span></div></div>
+<button id="handle" class="handle" type="button" aria-label="Expand edge monitor" aria-expanded="false"><span id="handle-dots" class="handle-dots" aria-hidden="true"></span></button></section>
+<script>
+'use strict';const el=id=>document.getElementById(id);const pref=k=>{try{return localStorage.getItem(k)||'auto'}catch{return 'auto'}};
+let lastRows='',lastListKey=null,lastDotKey=null;let dotNodes=new Map(),liveDots=new Map(),retiredDots=new Map(),dotSequence=0,compareDots=false,dotTimer=null,dotDeadline=null;let snapshot=null,connection='connecting',invalid=false,leaveTimer=null;
+const send=msg=>window.ipc?.postMessage(msg);
+function trackSnapshot(value){
+ const timestamp=Date.parse(value?.dotHeartbeatAt||'');
+ const valid=value?.dotStatusMode==='explicit-relay'&&value?.dotRelayVerified===true&&Number.isFinite(timestamp)&&Array.isArray(value?.agents);
+ if(!valid){liveDots.clear();compareDots=false;return}
+ const mainKey='main:'+JSON.stringify([value.project||'',value.projectEn||'']);
+ const records=[{key:mainKey,main:true,state:value.taskState}];
+ const counts=new Map();
+ for(const a of value.agents){if(!a)continue;const key='agent:'+JSON.stringify([a.name||'',a.nameEn||'']);counts.set(key,(counts.get(key)||0)+1);records.push({key,main:false,state:a.state})}
+ const seen=new Map(),next=new Map();
+ for(const record of records){
+  const duplicate=!record.main&&counts.get(record.key)>1;
+  const index=seen.get(record.key)||0;seen.set(record.key,index+1);
+  const key=duplicate?record.key+':duplicate:'+index:record.key;
+  const previous=liveDots.get(key),old=previous||retiredDots.get(key);
+  if(record.state==='running'){
+    retiredDots.delete(key);
+    next.set(key,{key,main:record.main,eligible:!duplicate,order:old?.order??dotSequence++});
+  }else if(record.state==='complete'&&compareDots&&previous?.eligible&&!duplicate){
+    retiredDots.set(key,{...previous,expires:Date.now()+3000});
+  }
+ }
+ liveDots=next;compareDots=true;
+}
+function expireDots(){
+ const now=Date.now();for(const [key,dot] of retiredDots)if(dot.expires<=now)retiredDots.delete(key);
+ const soon=Math.min(Infinity,...Array.from(retiredDots.values(),x=>x.expires));
+ if(soon===dotDeadline)return;
+ if(dotTimer!==null)clearTimeout(dotTimer);
+ dotTimer=null;dotDeadline=soon;
+ if(Number.isFinite(soon))dotTimer=setTimeout(()=>{dotTimer=null;dotDeadline=null;render()},Math.max(0,soon-now));
+}
+
+window.drEdgeState=(expanded,side)=>{el('panel').dataset.expanded=String(expanded);el('handle').setAttribute('aria-expanded',String(expanded));document.body.dataset.side=side;};
+function enter(){clearTimeout(leaveTimer);send('expand');}
+function leave(){clearTimeout(leaveTimer);leaveTimer=setTimeout(()=>send('collapse'),550);}
+if(!window.drNativeHover){el('panel').addEventListener('pointerenter',enter);el('panel').addEventListener('pointerleave',leave);}
+el('handle').addEventListener('click',enter);el('close').addEventListener('click',()=>send('show-main'));el('side').addEventListener('click',()=>send('switch-side'));
+// Restore from the expanded preview's blank backgrounds and gaps only; preserve controls and text selection.
+document.addEventListener('dblclick',e=>{
+ if(el('panel').dataset.expanded!=='true')return;
+ const target=e.target;
+ if(target===document.documentElement||target===document.body||
+    target.matches?.('#panel,#card,.row,.row > div,.agents,.status')){
+  e.preventDefault();send('show-main');
+ }
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')send('collapse')});
+function render(){
+ const choice=pref('dot-runtime-language');const zh=window.drEdgePrefs?window.drEdgePrefs[0]==='zh':choice==='zh'||(choice==='auto'&&navigator.language.toLowerCase().startsWith('zh'));
+ document.documentElement.lang=zh?'zh':'en';const theme=pref('dot-runtime-theme');document.documentElement.dataset.theme=window.drEdgePrefs?window.drEdgePrefs[1]:theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;
+ el('label').textContent=zh?'活跃 Agent':'Active Agents';el('side').setAttribute('aria-label',zh?'切换屏幕边缘':'Switch screen edge');el('side').title=el('side').getAttribute('aria-label');el('close').setAttribute('aria-label',zh?'返回主面板':'Return to dashboard');el('close').title=el('close').getAttribute('aria-label');el('handle').setAttribute('aria-label',zh?'展开贴边监控':'Expand edge monitor');
+ const agents=snapshot?.agents,rows=Array.isArray(agents)?agents.filter(a=>a&&a.state==='running'):null;el('agents').setAttribute('aria-label',el('label').textContent);
+
+ const project=zh?snapshot?.project??snapshot?.projectEn:snapshot?.projectEn??snapshot?.project;
+ const phase=zh?snapshot?.phase??snapshot?.phaseEn:snapshot?.phaseEn??snapshot?.phase;
+
+ const timestamp=Date.parse(snapshot?.dotHeartbeatAt||'');
+ const verified=snapshot?.dotStatusMode==='explicit-relay'&&snapshot?.dotRelayVerified===true&&Number.isFinite(timestamp);
+ const age=verified?Math.max(0,Math.floor((Date.now()-timestamp)/1000)):null;
+ const stale=age===null||age>120||connection!=='connected';
+ const live=connection==='connected'&&verified&&!stale;
+ const visible=verified&&rows?[...rows]:[];
+ if(verified&&snapshot?.taskState==='running'){
+  const task=[phase,project].filter((x,i,a)=>typeof x==='string'&&x&&a.indexOf(x)===i).join(' · ');
+  visible.unshift({name:task,nameEn:task,state:'running'});
+ }
+ const active=verified?visible.length:null;
+
+ el('count').textContent=active===null||!verified?'—':String(active);
+ expireDots();
+ const points=[...liveDots.values(),...retiredDots.values()].sort((a,b)=>Number(b.main)-Number(a.main)||a.order-b.order);
+ const dots=points.length?points:[{key:'idle',main:false,expires:0}];
+ const dotKey=JSON.stringify(dots.map(d=>[d.key,d.main,live&&d.expires===undefined]));
+ if(dotKey!==lastDotKey){
+  lastDotKey=dotKey;const strip=el('handle-dots'),keys=new Set(dots.map(d=>d.key));
+  for(const [key,node] of dotNodes)if(!keys.has(key)){node.remove();dotNodes.delete(key)}
+  dots.forEach((d,index)=>{
+   let dot=dotNodes.get(d.key);
+   if(!dot){dot=document.createElement('i');dot.className='dot';dotNodes.set(d.key,dot)}
+   const main=String(d.main),green=String(live&&d.expires===undefined);
+   if(dot.dataset.main!==main)dot.dataset.main=main;if(dot.dataset.live!==green)dot.dataset.live=green;
+   if(strip.children[index]!==dot)strip.insertBefore(dot,strip.children[index]||null);
+  });
+ }
+ el('handle').title=stale&&verified?(zh?'上次回传的 Agent 数':'Last reported agent count'):el('handle').getAttribute('aria-label');
+ el('panel-dot').dataset.live=String(live);
+ el('connection').textContent=connection==='connecting'?(zh?'连接中':'Connecting'):connection==='invalid'?(zh?'状态不可用':'Status unavailable'):connection==='disconnected'?(zh?'已断开':'Disconnected'):verified?(stale?(zh?'回传已过期':'Report stale'):(zh?'已收到回传':'Report received')):(zh?'等待回传':'Awaiting report');
+ el('connection').title=zh?'本地事件流与已核实的回传状态；非模型直连':'Local event stream and verified report status; not a direct model connection';
+ el('fresh').dataset.stale=String(stale&&verified);el('fresh').textContent=age===null?'—':zh?(age<60?age+'秒前':Math.floor(age/60)+'分钟前'):(age<60?age+'s ago':Math.floor(age/60)+'m ago');
+ el('fresh').title=stale&&verified?(zh?'最近回传已过期':'Last report is stale'):(zh?'最近回传':'Last report');
+ const list=el('agents'),rowCount=visible.length;
+ const sizeKey=rowCount+':'+Math.min(258,points.length);if(sizeKey!==lastRows){lastRows=sizeKey;send('rows:'+sizeKey)}
+ const listKey=JSON.stringify([zh,verified,stale,live,visible.map(a=>[a.name,a.nameEn])]);
+ if(listKey===lastListKey)return;
+ lastListKey=listKey;
+ const scroll=list.scrollTop;list.replaceChildren();
+ function item(cls,text){const li=document.createElement('li');li.className=cls;li.textContent=text;list.append(li);return li}
+ if(!rows||!verified){item('empty',zh?'等待已核实回传':'Awaiting verified report')}
+ else if(!active){item('empty',zh?'没有活跃任务':'No active tasks')}
+ else{
+  for(const a of visible){
+   const li=item('agent',''),dot=document.createElement('i'),name=document.createElement('span'),state=document.createElement('span');
+   dot.className='dot';dot.dataset.live=String(live);name.className='agent-name';name.textContent=(zh?a.name||a.nameEn:a.nameEn||a.name)||'—';name.title=name.textContent;state.className='agent-state';state.dataset.stale=String(stale);state.textContent=stale?(zh?'上次运行':'Last running'):(zh?'执行中':'Working');li.append(dot,name,state);
+  }
+
+ }
+ list.scrollTop=scroll;
+}
+window.drRefresh=render;const stream=new EventSource('/events');
+stream.onopen=()=>{invalid=false;connection='connected';render()};
+stream.onmessage=e=>{try{snapshot=JSON.parse(e.data);connection='connected';invalid=false;trackSnapshot(snapshot)}catch{connection='invalid';invalid=true;compareDots=false;liveDots.clear()}render()};
+stream.addEventListener('invalid',()=>{invalid=true;connection='invalid';snapshot=null;compareDots=false;liveDots.clear();render()});
+stream.onerror=()=>{if(!invalid)connection='disconnected';compareDots=false;render()};window.addEventListener('storage',render);window.addEventListener('languagechange',render);setInterval(render,1000);render();send('ready');
+</script></body></html>
